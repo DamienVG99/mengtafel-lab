@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mengtafel</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/mixer.css">
+</head>
+<body>
+  <div id="app">
+    <header class="m-top">
+      <a id="back" class="m-btn ghost" href="/">← Terug</a>
+      <div class="m-title">
+        <strong id="title">Mengtafel</strong>
+        <span id="subtitle"></span>
+      </div>
+      <div class="m-spacer"></div>
+      <span id="saveStatus" class="m-save"></span>
+      <button id="btnTask" class="m-btn">📋 Opdracht <span id="scoreBadge" class="m-score"></span></button>
+      <button id="btnReset" class="m-btn">Reset mix</button>
+      <button id="btnStart" class="m-btn hidden">Opslaan als startmix</button>
+      <button id="btnSubmit" class="m-btn primary hidden">Inleveren</button>
+    </header>
+    <div id="banner" class="m-banner hidden"></div>
+
+    <section class="m-transport">
+      <button id="btnPlay" class="m-btn play" title="Afspelen / pauze (spatiebalk)">▶</button>
+      <button id="btnStop" class="m-btn" title="Terug naar begin">■</button>
+      <button id="btnLoop" class="m-btn toggle on" title="Herhalen">⟳ Herhaal</button>
+      <span id="time" class="m-time">0:00 / 0:00</span>
+      <input id="timeline" type="range" min="0" max="1000" value="0" aria-label="Positie in het nummer">
+      <div class="m-banks" id="banks"></div>
+      <button id="btnClearSolo" class="m-btn small">Solo's uit</button>
+      <button id="btnClearMute" class="m-btn small">Mutes uit</button>
+    </section>
+
+    <section id="detail" class="m-detail"></section>
+
+    <section class="m-console">
+      <div id="strips" class="m-strips"></div>
+      <div id="masterSection" class="m-master"></div>
+    </section>
+
+    <aside id="taskPanel" class="m-task hidden">
+      <div class="m-task-head">
+        <strong>Opdracht</strong>
+        <button id="btnTaskClose" class="m-btn small ghost" aria-label="Sluiten">✕</button>
+      </div>
+      <div id="taskBody"></div>
+    </aside>
+
+    <div id="overlay" class="m-overlay">
+      <div class="m-overlay-box">
+        <h2 id="ovTitle">Mengtafel laden…</h2>
+        <p id="ovText">Een moment geduld.</p>
+        <div class="m-progress"><i id="ovBar"></i></div>
+        <button id="ovStart" class="m-btn primary big hidden">Start de mengtafel</button>
+      </div>
+    </div>
+  </div>
+  <script type="module" src="/js/mixer.js"></script>
+</body>
+</html>

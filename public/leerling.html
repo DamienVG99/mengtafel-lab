@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mijn opdrachten</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">🎚️ Mengtafel Lab</div>
+    <div class="spacer"></div>
+    <span id="who" class="muted"></span>
+    <button id="logout" class="small">Uitloggen</button>
+  </header>
+  <main class="container">
+    <h1>Mijn opdrachten</h1>
+    <div id="list"><p class="muted">Laden…</p></div>
+  </main>
+
+  <script type="module">
+    import { api, h, fmtAgo, fmtMinutes, logout } from '/js/api.js';
+
+    document.getElementById('logout').onclick = logout;
+
+    const STATUS = {
+      nieuw: ['Nog niet begonnen', ''],
+      bezig: ['Bezig', 'warn'],
+      ingeleverd: ['Ingeleverd', 'ok'],
+    };
+
+    try {
+      const data = await api('/student/assignments');
+      document.getElementById('who').textContent = `${data.student.name} · ${data.student.className}`;
+      const list = document.getElementById('list');
+      list.innerHTML = '';
+      if (!data.assignments.length) {
+        list.append(h('div', { class: 'card' }, h('p', { class: 'muted' }, 'Je docent heeft nog geen opdrachten klaargezet voor jouw klas.')));
+      }
+      let lessonKey, block = list;
+      for (const a of data.assignments) {
+        if (a.lesson_id !== lessonKey) {
+          lessonKey = a.lesson_id;
+          const items = data.assignments.filter(x => x.lesson_id === lessonKey);
+          const done = items.filter(x => x.status === 'ingeleverd').length;
+          block = h('section', { class: 'lesson-block' },
+            h('h2', {}, a.lesson_id ? a.lesson_title : 'Overige opdrachten',
+              h('span', { class: 'badge ' + (done === items.length ? 'ok' : ''), style: { marginLeft: '10px', verticalAlign: 'middle' } }, `${done}/${items.length} ingeleverd`)),
+            a.lesson_description ? h('p', { class: 'lesson-intro' }, a.lesson_description) : null);
+          list.append(block);
+        }
+        const [label, cls] = STATUS[a.status] || STATUS.nieuw;
+        block.append(h('div', { class: 'card' },
+          h('div', { class: 'assignment-card' },
+            h('div', { style: { flex: '1', minWidth: '260px' } },
+              h('h3', { style: { fontSize: '1.15rem' } }, a.title),
+              h('div', { class: 'row', style: { marginBottom: '8px' } },
+                h('span', { class: 'badge ' + cls }, label),
+                a.max_score ? h('span', { class: 'badge accent' }, `${a.score} / ${a.max_score} punten`) : null,
+                a.grade ? h('span', { class: 'badge ok' }, `Beoordeling: ${a.grade}`) : null,
+                a.updated_at ? h('span', { class: 'small muted' }, `laatst bewaard ${fmtAgo(a.updated_at)} · ${fmtMinutes(a.time_spent)} gewerkt`) : null,
+              ),
+              h('div', { class: 'desc' }, a.description),
+              a.feedback ? h('div', { class: 'feedback-box' }, h('strong', {}, 'Feedback van je docent: '), a.feedback) : null,
+            ),
+            h('a', { class: 'btn primary', href: `/mixer.html?opdracht=${a.id}` }, a.status === 'ingeleverd' ? 'Bekijken' : 'Open mengtafel'),
+          ),
+        ));
+      }
+    } catch (e) {
+      if (e.status === 401 || e.status === 403) location.href = '/';
+      else document.getElementById('list').textContent = e.message;
+    }
+  </script>
+</body>
+</html>

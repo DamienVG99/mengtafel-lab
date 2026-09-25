@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mengtafel Lab</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <div class="hero">
+    <h1>🎚️ Mengtafel Lab</h1>
+    <p class="lead">Oefen met mixen op een 32-kanaals mengtafel, gewoon in je browser.</p>
+
+    <div class="grid two" style="margin-top:24px">
+      <form class="card stack" id="studentForm">
+        <h2>Leerling</h2>
+        <div>
+          <label for="code">Klascode</label>
+          <input type="text" id="code" autocomplete="off" placeholder="bijv. K7M2QX" maxlength="6" style="text-transform:uppercase" required>
+        </div>
+        <div>
+          <label for="name">Je naam (voor- en achternaam)</label>
+          <input type="text" id="name" autocomplete="name" maxlength="40" required>
+        </div>
+        <div>
+          <label for="pin">Pincode (4 cijfers)</label>
+          <input type="password" id="pin" class="pin-input" inputmode="numeric" pattern="\d{4}" maxlength="4" required>
+          <div class="small muted">De eerste keer kies je zelf een pincode. Onthoud hem goed!</div>
+        </div>
+        <div class="error" id="studentError"></div>
+        <button class="primary" type="submit">Naar de mengtafel</button>
+      </form>
+
+      <form class="card stack" id="teacherForm">
+        <h2>Docent</h2>
+        <div>
+          <label for="password">Wachtwoord</label>
+          <input type="password" id="password" autocomplete="current-password" required>
+        </div>
+        <div class="error" id="teacherError"></div>
+        <button type="submit">Inloggen als docent</button>
+      </form>
+    </div>
+  </div>
+
+  <script type="module">
+    import { api } from '/js/api.js';
+
+    const params = new URLSearchParams(location.search);
+    if (params.get('klas')) document.getElementById('code').value = params.get('klas');
+
+    api('/me').then(me => {
+      location.href = me.role === 'teacher' ? '/docent.html' : '/leerling.html';
+    }).catch(() => {});
+
+    document.getElementById('studentForm').addEventListener('submit', async e => {
+      e.preventDefault();
+      const err = document.getElementById('studentError');
+      err.textContent = '';
+      try {
+        await api('/student/login', { method: 'POST', body: {
+          code: document.getElementById('code').value,
+          name: document.getElementById('name').value,
+          pin: document.getElementById('pin').value,
+        } });
+        location.href = '/leerling.html';
+      } catch (ex) { err.textContent = ex.message; }
+    });
+
+    document.getElementById('teacherForm').addEventListener('submit', async e => {
+      e.preventDefault();
+      const err = document.getElementById('teacherError');
+      err.textContent = '';
+      try {
+        await api('/teacher/login', { method: 'POST', body: { password: document.getElementById('password').value } });
+        location.href = '/docent.html';
+      } catch (ex) { err.textContent = ex.message; }
+    });
+  </script>
+</body>
+</html>
