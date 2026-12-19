@@ -131,8 +131,9 @@ async function init() {
     $('ovText').textContent = e.message;
     return;
   }
+  applyEmptyVisibility();
   $('ovTitle').textContent = 'Klaar!';
-  $('ovText').textContent = 'Tip: zet een koptelefoon op. Met de spatiebalk start en stop je het afspelen.';
+  $('ovText').textContent = 'Tip: zet een koptelefoon op. Spatiebalk = afspelen/pauze, ← → = ander kanaal kiezen, M = mute, S = solo.';
   $('ovStart').classList.remove('hidden');
   $('ovStart').onclick = () => {
     engine.ctx.resume();
@@ -297,13 +298,35 @@ function syncStrip(i) {
   s.leds.comp.classList.toggle('on', ch.compOn);
 }
 
+// Lege kanalen (geen audio) worden standaard verborgen, zodat een nummer met 12 sporen niet 32 stroken toont.
+let showEmpty = false;
+const bankBtns = [];
+
+function applyEmptyVisibility() {
+  const any = hasAudio.some(Boolean);
+  strips.forEach((s, i) => s.el.classList.toggle('hidden', any && !showEmpty && !hasAudio[i]));
+  bankBtns.forEach((btn, b) => {
+    const visible = strips.slice(b * 8, b * 8 + 8).some(s => !s.el.classList.contains('hidden'));
+    btn.classList.toggle('hidden', !visible);
+  });
+  $('btnEmpty').classList.toggle('on', showEmpty);
+  $('btnEmpty').classList.toggle('hidden', !any || strips.every((_, i) => hasAudio[i]));
+  if (strips[sel]?.el.classList.contains('hidden')) selectChannel(Math.max(0, hasAudio.indexOf(true)));
+}
+
 function buildBanks() {
   const wrap = $('banks');
   for (let b = 0; b < 4; b++) {
     const btn = h('button', { class: 'm-btn' }, `${b * 8 + 1}–${b * 8 + 8}`);
-    btn.onclick = () => { $('strips').scrollLeft = strips[b * 8].el.offsetLeft - $('strips').offsetLeft; };
+    btn.onclick = () => {
+      const first = strips.slice(b * 8, b * 8 + 8).find(s => !s.el.classList.contains('hidden'));
+      if (first) $('strips').scrollLeft = first.el.offsetLeft - $('strips').offsetLeft;
+    };
+    bankBtns.push(btn);
     wrap.append(btn);
   }
+  $('btnEmpty').onclick = () => { showEmpty = !showEmpty; applyEmptyVisibility(); };
+  applyEmptyVisibility();
 }
 
 // ---------------- master ----------------
@@ -317,6 +340,13 @@ function buildMaster() {
   m.meter = new Meter(9, 2);
   m.db = h('div', { class: 'fader-db' }, fmtDb(state.master.fader));
   m.clip = h('div', { class: 'clipinfo' });
+  m.lufs = h('div', { class: 'lufs', title: 'Luidheid van de mix (short-term, laatste 3 seconden). Streamingdiensten mikken op ongeveer -14 LUFS.' },
+    h('span', { class: 'lbl' }, 'Luidheid'), m.lufsVal = h('strong', {}, '—'), h('span', { class: 'unit' }, 'LUFS'));
+  m.mono = h('button', { class: 'm-btn small toggle', title: 'Luister in mono (L+R samen). Zo hoor je faseproblemen en of alles ook op één speaker goed klinkt.' }, 'Mono');
+  m.mono.onclick = () => {
+    engine.setMono(!engine.mono);
+    m.mono.classList.toggle('on', engine.mono);
+  };
   $('masterSection').append(
     h('h4', {}, 'FX RETURNS'),
     h('div', { class: 'fx-grid' }, m.revRet.el, m.dlyRet.el, m.dlyTime.el, m.dlyFb.el),
@@ -324,6 +354,8 @@ function buildMaster() {
     h('div', { class: 'fader-area' }, m.fader.el, m.meter.el),
     h('div', { style: { textAlign: 'center' } }, m.db),
     m.clip,
+    m.lufs,
+    h('div', { style: { textAlign: 'center' } }, m.mono),
   );
 }
 
@@ -512,7 +544,22 @@ function bindTransport() {
   $('btnLoop').onclick = e => { engine.loop = !engine.loop; e.currentTarget.classList.toggle('on', engine.loop); };
   $('timeline').oninput = e => engine.seek((e.target.value / 1000) * engine.duration);
   document.addEventListener('keydown', e => {
-    if (e.code === 'Space' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) { e.preventDefault(); toggle(); }
+    if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
+    if (!$('overlay').classList.contains('hidden')) return; // eerst "Start de mengtafel"
+    const slider = e.target.getAttribute?.('role') === 'slider';
+    if (e.code === 'Space') { e.preventDefault(); toggle(); return; }
+    if (slider) return; // pijltjes horen bij de knop of fader die focus heeft
+    const visible = strips.map((s, i) => i).filter(i => !strips[i].el.classList.contains('hidden'));
+    const pos = visible.indexOf(sel);
+    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+      e.preventDefault();
+      const next = visible[(pos + (e.key === 'ArrowRight' ? 1 : -1) + visible.length) % visible.length];
+      selectChannel(next);
+      strips[next].el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    } else if (e.key === 'm' || e.key === 'M') change(sel, 'mute', !state.channels[sel].mute);
+    else if (e.key === 's' || e.key === 'S') change(sel, 'solo', !state.channels[sel].solo);
+    else if (e.key === 'Home') { e.preventDefault(); $('btnStop').click(); }
   });
   $('btnClearSolo').onclick = () => state.channels.forEach((c, i) => c.solo && change(i, 'solo', false));
   $('btnClearMute').onclick = () => state.channels.forEach((c, i) => c.mute && change(i, 'mute', false));
@@ -543,6 +590,7 @@ function bindTransport() {
 // ---------------- animatie ----------------
 let lastT = performance.now();
 let lastTimeline = 0;
+let lastLufs = 0;
 function frame(now) {
   const dt = Math.min(0.1, (now - lastT) / 1000);
   lastT = now;
@@ -568,6 +616,13 @@ function frame(now) {
   const recentClips = clipTimes.filter(t => t > playClock - CLIP_WINDOW).length;
   master.clip.textContent = recentClips ? `⚠ ${recentClips}× geclipt (laatste 20 s)` : 'Geen clipping';
   master.clip.classList.toggle('bad', recentClips > 0);
+  const loud = engine.readLoudness(now);
+  if (now - lastLufs > 200) {
+    lastLufs = now;
+    const st = loud.shortTerm;
+    master.lufsVal.textContent = st == null || st < -70 ? '—' : st.toFixed(1);
+    master.lufs.classList.toggle('hot', st != null && st > -9);
+  }
 
   const gr = lv.gr[sel];
   detail.grBar.style.width = Math.min(100, (-gr / 20) * 100) + '%';

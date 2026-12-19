@@ -1,7 +1,35 @@
 # Mengtafel Lab
 
 Een gesimuleerde 32-kanaals mengtafel in de browser, voor praktijkopdrachten geluidstechniek (VMBO).
-Draait als Cloudflare Worker met D1 (klassen, leerlingen, voortgang) en R2 (audiosporen).
+Draait als **Docker-container** (Node, SQLite en audio op een volume) of als Cloudflare Worker met D1 en R2.
+Beide gebruiken dezelfde code (`src/worker.js`).
+
+## Docker (GHCR / Dockhand)
+
+Bij elke push naar `main` bouwt GitHub Actions het image en zet het op
+`ghcr.io/damienvg99/mengtafel-lab:latest` (amd64 en arm64). Een tag `v1.2.3` geeft ook `:1.2.3`.
+
+```bash
+docker run -d -p 8080:8080 -e TEACHER_PASSWORD=geheim -v mengtafel-data:/data ghcr.io/damienvg99/mengtafel-lab:latest
+```
+
+Of gebruik [`docker-compose.yml`](docker-compose.yml) als stack in Dockhand. Omgevingsvariabelen:
+
+| Variabele | Betekenis |
+|---|---|
+| `TEACHER_PASSWORD` | Docentwachtwoord (verplicht om als docent in te loggen) |
+| `SESSION_SECRET` | Optioneel. Zonder deze wordt er één gemaakt en bewaard in `/data` |
+| `PORT` | Standaard `8080` |
+| `DATA_DIR` | Standaard `/data`: database (`mengtafel.sqlite`) en audiosporen (`stems/`). Koppel hier een volume aan |
+| `IMPORT_DIR` | Standaard `/app/multitracks`: mappen met multitracks die bij het opstarten worden geïmporteerd |
+
+Is het GHCR-pakket privé, log dan in Dockhand in bij `ghcr.io` met een token met `read:packages`, of zet het pakket op
+GitHub op *Public* (Packages → mengtafel-lab → Package settings).
+
+Multitracks kun je als docent uploaden, of als map meeleveren: zie [`multitracks/README.md`](multitracks/README.md).
+Back-up: kopieer het volume `/data`.
+
+Lokaal zonder Docker: `npm run dev:node` (Node 22.13 of nieuwer, wachtwoord `docent`, http://localhost:8080). Tests: `npm test`.
 
 Live: https://mengtafel.d-v-gageldonk-99.workers.dev
 
@@ -24,8 +52,10 @@ Live: https://mengtafel.d-v-gageldonk-99.workers.dev
 
 Per kanaal: gain, fase, low cut, gate, 3-bands EQ (met curve + spectrum), compressor, sends naar galm en delay, pan, mute, solo, fader en meter.
 Signaalweg: gain → low cut → gate → EQ → compressor → fader → pan.
+Op de master: luidheidsmeter (LUFS, short-term) en een mono-knop om faseproblemen te horen.
+Lege kanalen worden verborgen (knop *Lege kanalen*). Sneltoetsen: spatie = afspelen/pauze, ← → = kanaal kiezen, M = mute, S = solo.
 
-## R2 inschakelen (nodig voor eigen multitracks)
+## Cloudflare: R2 inschakelen (nodig voor eigen multitracks)
 
 1. Cloudflare-dashboard → **R2 Object Storage** → inschakelen (eenmalig, gratis tot 10 GB).
 2. Daarna:

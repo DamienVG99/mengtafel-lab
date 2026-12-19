@@ -2,8 +2,12 @@
   "name": "mengtafeltool",
   "private": true,
   "type": "module",
+  "engines": { "node": ">=22.13" },
   "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning server/index.js",
+    "test": "node --test",
     "dev": "wrangler dev",
+    "dev:node": "TEACHER_PASSWORD=docent node --disable-warning=ExperimentalWarning --watch server/index.js",
     "deploy": "wrangler deploy",
     "db:migrate:local": "wrangler d1 migrations apply mengtafel --local",
     "db:migrate:remote": "wrangler d1 migrations apply mengtafel --remote"
