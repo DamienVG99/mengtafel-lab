@@ -1,0 +1,16 @@
+# Voorbeeld voor Dockhand / docker compose
+services:
+  mengtafel:
+    image: ghcr.io/damienvg99/mengtafel-lab:latest
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    environment:
+      TEACHER_PASSWORD: "verander-mij"
+      # SESSION_SECRET: "lange-willekeurige-tekst"   # optioneel; anders wordt er een bewaard in /data
+    volumes:
+      - mengtafel-data:/data
+      # - ./multitracks:/app/multitracks:ro          # optioneel: eigen multitracks importeren
+
+volumes:
+  mengtafel-data:

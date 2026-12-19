@@ -40,6 +40,32 @@ export class MixerEngine {
     // Master
     this.master = ctx.createGain();
     this.master.connect(ctx.destination);
+    // Mono-controle: de GainNode mixt stereo naar mono als (L+R)/2 en dat klinkt op beide speakers. Alleen om te luisteren, niet opgeslagen.
+    this.monoBus = ctx.createGain();
+    this.monoBus.channelCount = 1;
+    this.monoBus.channelCountMode = 'explicit';
+    this.monoBus.channelInterpretation = 'speakers';
+    this.monoBus.connect(ctx.destination);
+    this.mono = false;
+    // Luidheid (LUFS): K-weighting volgens ITU-R BS.1770 (hoogdoorlaat 38 Hz + shelf +4 dB boven ~1,7 kHz)
+    const kHp = ctx.createBiquadFilter();
+    kHp.type = 'highpass';
+    kHp.frequency.value = 38;
+    kHp.Q.value = 0.5;
+    const kShelf = ctx.createBiquadFilter();
+    kShelf.type = 'highshelf';
+    kShelf.frequency.value = 1681;
+    kShelf.gain.value = 4;
+    const kSplit = ctx.createChannelSplitter(2);
+    this.master.connect(kHp).connect(kShelf).connect(kSplit);
+    this.loudAn = [0, 1].map(i => {
+      const an = ctx.createAnalyser();
+      an.fftSize = 1024;
+      kSplit.connect(an, i);
+      return an;
+    });
+    this.loudTmp = new Float32Array(1024);
+    this.loudHist = [];
     const split = ctx.createChannelSplitter(2);
     this.master.connect(split);
     this.masterAn = [0, 1].map(i => {
@@ -220,6 +246,7 @@ export class MixerEngine {
     this.offset = this.position;
     this._stopSources();
     this.playing = false;
+    this.loudHist = [];
   }
 
   seek(t) {
@@ -245,6 +272,40 @@ export class MixerEngine {
       if (v > p) p = v;
     }
     return p;
+  }
+
+  // Mono-controle aan/uit: handig om faseproblemen en te brede panning te horen.
+  setMono(on) {
+    if (this.mono === on) return;
+    // Alleen de uitgang omzetten; de meters en de LUFS-meting blijven aangesloten.
+    this.master.disconnect(this.mono ? this.monoBus : this.ctx.destination);
+    this.mono = on;
+    this.master.connect(on ? this.monoBus : this.ctx.destination);
+  }
+
+  _meanSquare(an) {
+    an.getFloatTimeDomainData(this.loudTmp);
+    let s = 0;
+    for (let i = 0; i < this.loudTmp.length; i++) s += this.loudTmp[i] * this.loudTmp[i];
+    return s / this.loudTmp.length;
+  }
+
+  // Luidheid in LUFS over de laatste 3 s (short-term) en 0,4 s (momentary). Moet elk frame aangeroepen worden.
+  readLoudness(now = performance.now()) {
+    if (!this.playing) return { shortTerm: null, momentary: null };
+    const ms = this._meanSquare(this.loudAn[0]) + this._meanSquare(this.loudAn[1]);
+    this.loudHist.push({ t: now, ms });
+    while (this.loudHist.length && this.loudHist[0].t < now - 3000) this.loudHist.shift();
+    const lufs = arr => {
+      if (!arr.length) return null;
+      const mean = arr.reduce((a, x) => a + x.ms, 0) / arr.length;
+      return mean > 1e-10 ? -0.691 + 10 * Math.log10(mean) : null;
+    };
+    return { shortTerm: lufs(this.loudHist), momentary: lufs(this.loudHist.filter(x => x.t >= now - 400)) };
+  }
+
+  resetLoudness() {
+    this.loudHist = [];
   }
 
   // Piekniveaus in dBFS. Kanaalmeters meten vóór de fader (na gain/EQ/compressor).

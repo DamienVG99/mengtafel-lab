@@ -139,6 +139,9 @@ body { font: 13px/1.35 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 .m-master .fader-area { min-height: 140px; }
 .clipinfo { font-size: 11px; color: var(--c-muted); text-align: center; }
 .clipinfo.bad { color: #ff6b6b; font-weight: 700; }
+.lufs { display: flex; justify-content: center; align-items: baseline; gap: 5px; font-size: 11px; color: var(--c-muted); }
+.lufs strong { font: 700 15px ui-monospace, Menlo, monospace; color: #e6e9ef; min-width: 44px; text-align: right; }
+.lufs.hot strong { color: #ffb347; }
 
 /* --------- Opdrachtpaneel --------- */
 .m-task { position: fixed; right: 0; top: 0; bottom: 0; width: min(420px, 100vw); background: #181b21; border-left: 1px solid var(--c-line); z-index: 20; display: flex; flex-direction: column; box-shadow: -8px 0 24px rgba(0,0,0,.5); user-select: text; -webkit-user-select: text; }
